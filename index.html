@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>DMAIC · Simulador de Yield · Línea de chips semiconductores</title>
+<style>
+  /* ====================== DESIGN TOKENS — match deck ====================== */
+  :root {
+    --bg-dark:      #0B1437;
+    --bg-darker:    #060C26;
+    --bg-panel:     #10184A;
+    --bg-panel-2:   #161F58;
+    --border:       #1E2A65;
+    --ink:          #FFFFFF;
+    --ink-mute:     #C8D2EA;
+    --ink-soft:     #9099B0;
+    --ink-dim:      #6B779E;
+    --cobalt:       #2563EB;
+    --cobalt-soft:  #4A7BFF;
+    --amber:        #F59E0B;
+    --amber-bright: #FBBF24;
+    --red:          #DC2626;
+    --red-bright:   #EF4444;
+    --green:        #10B981;
+    --green-bright: #34D399;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    background: var(--bg-dark);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Calibri, sans-serif;
+    line-height: 1.45;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  body {
+    background:
+      radial-gradient(ellipse at top right, rgba(37,99,235,0.08) 0%, transparent 50%),
+      radial-gradient(ellipse at bottom left, rgba(245,158,11,0.04) 0%, transparent 50%),
+      var(--bg-dark);
+  }
+
+  .container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 32px 24px 64px;
+  }
+
+  /* ====================== HEADER ====================== */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 20px;
+    margin-bottom: 32px;
+  }
+  .eyebrow {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    color: var(--amber);
+    margin-bottom: 12px;
+  }
+  h1 {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 36px;
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.01em;
+    margin-bottom: 12px;
+  }
+  .lede {
+    color: var(--ink-mute);
+    font-size: 15px;
+    max-width: 720px;
+    font-style: italic;
+  }
+
+  /* ====================== HERO STATS STRIP ====================== */
+  .hero-strip {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 32px;
+  }
+  .stat {
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-top-width: 3px;
+    padding: 16px 18px 18px;
+    position: relative;
+  }
+  .stat.red   { border-top-color: var(--red-bright); }
+  .stat.amber { border-top-color: var(--amber); }
+  .stat.green { border-top-color: var(--green-bright); }
+  .stat-label {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: var(--ink-soft);
+    margin-bottom: 6px;
+  }
+  .stat.red   .stat-label { color: var(--red-bright); }
+  .stat.amber .stat-label { color: var(--amber); }
+  .stat.green .stat-label { color: var(--green-bright); }
+  .stat-value {
+    font-family: Georgia, serif;
+    font-size: 32px;
+    font-weight: 700;
+    line-height: 1;
+    margin-bottom: 6px;
+    transition: color 0.3s;
+  }
+  .stat-sub {
+    font-size: 11px;
+    color: var(--ink-soft);
+    font-style: italic;
+    line-height: 1.3;
+  }
+  .stat-delta {
+    display: inline-block;
+    margin-left: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 2px;
+    vertical-align: middle;
+  }
+
+  /* ====================== CHART CARD ====================== */
+  .chart-card {
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    padding: 24px 24px 16px;
+    margin-bottom: 24px;
+  }
+  .chart-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 6px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .chart-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .chart-sub {
+    font-size: 12px;
+    color: var(--ink-soft);
+    font-style: italic;
+  }
+  .chart-svg-wrap {
+    width: 100%;
+    overflow: hidden;
+  }
+  svg.chart {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  /* ====================== SLIDER CONTROL ====================== */
+  .control-card {
+    background: var(--bg-panel-2);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--amber);
+    padding: 20px 24px 24px;
+    margin-bottom: 24px;
+  }
+  .control-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: var(--amber);
+    margin-bottom: 6px;
+  }
+  .control-title {
+    font-size: 18px;
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+  .control-hint {
+    font-size: 13px;
+    color: var(--ink-mute);
+    font-style: italic;
+    margin-bottom: 18px;
+  }
+  .slider-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 20px;
+    align-items: center;
+  }
+  .slider-wrap {
+    position: relative;
+  }
+  .slider-ticks {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 8px;
+    font-size: 10px;
+    color: var(--ink-dim);
+    font-variant-numeric: tabular-nums;
+  }
+  .slider-marker-row {
+    position: relative;
+    height: 18px;
+    margin-bottom: 4px;
+  }
+  .slider-marker {
+    position: absolute;
+    transform: translateX(-50%);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+  }
+  .slider-marker .arrow {
+    display: block;
+    text-align: center;
+    color: inherit;
+    line-height: 1;
+    font-size: 12px;
+  }
+  .slider-marker.current { color: var(--cobalt-soft); }
+  .slider-marker.goal    { color: var(--green-bright); }
+  .slider-marker.lsl     { color: var(--red-bright); }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 6px;
+    background: linear-gradient(to right,
+      var(--red) 0%,
+      var(--amber) 50%,
+      var(--green) 100%);
+    border-radius: 3px;
+    outline: none;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 26px;
+    height: 26px;
+    background: var(--ink);
+    border: 3px solid var(--bg-dark);
+    border-radius: 50%;
+    cursor: grab;
+    box-shadow: 0 0 0 2px var(--amber), 0 4px 12px rgba(0,0,0,0.4);
+    transition: transform 0.15s;
+  }
+  input[type="range"]::-webkit-slider-thumb:active { cursor: grabbing; transform: scale(1.15); }
+  input[type="range"]::-moz-range-thumb {
+    width: 26px;
+    height: 26px;
+    background: var(--ink);
+    border: 3px solid var(--bg-dark);
+    border-radius: 50%;
+    cursor: grab;
+    box-shadow: 0 0 0 2px var(--amber);
+  }
+
+  .slider-value {
+    font-family: Georgia, serif;
+    font-size: 38px;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--amber);
+    text-align: right;
+    min-width: 110px;
+    font-variant-numeric: tabular-nums;
+  }
+  .slider-value-suffix {
+    font-size: 18px;
+    color: var(--ink-mute);
+  }
+
+  .preset-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 16px;
+    flex-wrap: wrap;
+  }
+  .preset {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--ink-mute);
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    padding: 6px 12px;
+    border-radius: 100px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .preset:hover {
+    border-color: var(--amber);
+    color: var(--amber);
+  }
+  .preset.active {
+    background: var(--amber);
+    color: var(--bg-dark);
+    border-color: var(--amber);
+  }
+
+  /* ====================== METRIC CARDS ====================== */
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+  .metric {
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    padding: 16px 18px;
+    position: relative;
+    overflow: hidden;
+  }
+  .metric-label {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    color: var(--ink-soft);
+    margin-bottom: 6px;
+  }
+  .metric-value {
+    font-family: Georgia, serif;
+    font-size: 30px;
+    font-weight: 700;
+    line-height: 1;
+    margin-bottom: 4px;
+    font-variant-numeric: tabular-nums;
+    transition: color 0.25s;
+  }
+  .metric-sub {
+    font-size: 10px;
+    color: var(--ink-dim);
+    font-style: italic;
+  }
+  .metric.passes .metric-value { color: var(--green-bright); }
+  .metric.fails  .metric-value { color: var(--red-bright); }
+  .metric.warns  .metric-value { color: var(--amber); }
+
+  /* ====================== EXPLAINER ====================== */
+  .explainer {
+    background: var(--bg-darker);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--cobalt);
+    padding: 18px 22px;
+    margin-bottom: 24px;
+    font-size: 13px;
+    color: var(--ink-mute);
+  }
+  .explainer strong { color: var(--ink); font-weight: 700; }
+  .explainer .badge {
+    display: inline-block;
+    background: var(--cobalt);
+    color: var(--ink);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    padding: 2px 8px;
+    border-radius: 2px;
+    margin-right: 10px;
+    vertical-align: 2px;
+  }
+
+  /* ====================== VERDICT BANNER ====================== */
+  .verdict {
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    padding: 20px 24px;
+    margin-bottom: 24px;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    transition: border-color 0.25s, background 0.25s;
+  }
+  .verdict.pass { border-color: var(--green); background: linear-gradient(90deg, rgba(16,185,129,0.12) 0%, var(--bg-panel) 60%); }
+  .verdict.fail { border-color: var(--red);   background: linear-gradient(90deg, rgba(220,38,38,0.12) 0%, var(--bg-panel) 60%); }
+  .verdict.warn { border-color: var(--amber); background: linear-gradient(90deg, rgba(245,158,11,0.12) 0%, var(--bg-panel) 60%); }
+  .verdict-icon {
+    font-family: Georgia, serif;
+    font-size: 36px;
+    font-weight: 700;
+    line-height: 1;
+    flex-shrink: 0;
+  }
+  .verdict.pass .verdict-icon { color: var(--green-bright); }
+  .verdict.fail .verdict-icon { color: var(--red-bright); }
+  .verdict.warn .verdict-icon { color: var(--amber); }
+  .verdict-text {
+    font-size: 14px;
+    color: var(--ink-mute);
+    line-height: 1.5;
+  }
+  .verdict-text b { color: var(--ink); font-weight: 700; }
+
+  /* ====================== FOOTER ====================== */
+  footer {
+    border-top: 1px solid var(--border);
+    margin-top: 32px;
+    padding-top: 20px;
+    font-size: 11px;
+    color: var(--ink-dim);
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    letter-spacing: 0.04em;
+  }
+
+  /* ====================== RESPONSIVE ====================== */
+  @media (max-width: 760px) {
+    h1 { font-size: 26px; }
+    .container { padding: 20px 16px 48px; }
+    .hero-strip { grid-template-columns: repeat(2, 1fr); }
+    .metrics-grid { grid-template-columns: repeat(2, 1fr); }
+    .slider-row { grid-template-columns: 1fr; }
+    .slider-value { text-align: left; font-size: 32px; }
+    .chart-card { padding: 16px 12px 8px; }
+    .control-card { padding: 18px 16px 20px; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <div class="eyebrow">DMAIC · ETAPAS DEFINIR Y MEDIR · ARTEFACTO INTERACTIVO</div>
+    <h1>Simulador de yield.</h1>
+    <p class="lede">Mueve la media del proceso y observa cómo cambia la tasa de chips defectuosos, los lotes fuera de especificación y la capacidad del proceso. La meta del proyecto (3% defectuosos) se alcanza cuando la media del yield supera el 97%.</p>
+  </header>
+
+  <!-- Hero stats: shows the BASELINE numbers always (don't change with slider) -->
+  <div class="hero-strip">
+    <div class="stat red">
+      <div class="stat-label">ESTADO ACTUAL · MEDIA</div>
+      <div class="stat-value">91.55%</div>
+      <div class="stat-sub">Promedio del yield medido en 30 lotes.</div>
+    </div>
+    <div class="stat red">
+      <div class="stat-label">CHIPS DEFECTUOSOS</div>
+      <div class="stat-value">8.45%</div>
+      <div class="stat-sub">Tasa promedio actual por lote producido.</div>
+    </div>
+    <div class="stat red">
+      <div class="stat-label">LOTES FUERA DE LSL</div>
+      <div class="stat-value">29 / 30</div>
+      <div class="stat-sub">96.67% no cumplen el LSL = 95%.</div>
+    </div>
+    <div class="stat green">
+      <div class="stat-label">META DEL PROYECTO</div>
+      <div class="stat-value">3.00%</div>
+      <div class="stat-sub">Tasa objetivo de chips defectuosos.</div>
+    </div>
+  </div>
+
+  <!-- Chart -->
+  <div class="chart-card">
+    <div class="chart-header">
+      <div>
+        <div class="chart-title">Distribución del yield por lote</div>
+        <div class="chart-sub">30 lotes medidos, desplazados según la media simulada · σ = 2.43% (constante)</div>
+      </div>
+    </div>
+    <div class="chart-svg-wrap">
+      <svg id="chart" class="chart" viewBox="0 0 800 360" preserveAspectRatio="xMidYMid meet"></svg>
+    </div>
+  </div>
+
+  <!-- Slider -->
+  <div class="control-card">
+    <div class="control-label">CONTROL · MEDIA DEL PROCESO</div>
+    <div class="control-title">¿Hasta dónde podríamos llevar el yield?</div>
+    <div class="control-hint">El proyecto DMAIC busca mover el centro de la distribución hacia arriba. Arrastra el control para simular ese desplazamiento.</div>
+
+    <div class="slider-row">
+      <div class="slider-wrap">
+        <div class="slider-marker-row">
+          <div class="slider-marker current" id="marker-current" style="left:0%"><span class="arrow">▼</span>ACTUAL</div>
+          <div class="slider-marker lsl"     style="left:50%"><span class="arrow">▼</span>LSL</div>
+          <div class="slider-marker goal"    style="left:75%"><span class="arrow">▼</span>META 3%</div>
+        </div>
+        <input type="range" id="slider" min="88" max="99" step="0.05" value="91.55">
+        <div class="slider-ticks">
+          <span>88%</span><span>90%</span><span>92%</span><span>94%</span><span>96%</span><span>98%</span>
+        </div>
+      </div>
+      <div class="slider-value">
+        <span id="slider-display">91.55</span><span class="slider-value-suffix">%</span>
+      </div>
+    </div>
+
+    <div class="preset-row">
+      <button class="preset" data-mean="91.55">Actual (91.55%)</button>
+      <button class="preset" data-mean="93.50">Pequeña mejora</button>
+      <button class="preset" data-mean="95.00">Igualar el LSL</button>
+      <button class="preset" data-mean="97.00">Cumplir la meta</button>
+      <button class="preset" data-mean="98.50">Clase mundial</button>
+    </div>
+  </div>
+
+  <!-- Verdict banner -->
+  <div class="verdict" id="verdict">
+    <div class="verdict-icon" id="verdict-icon">×</div>
+    <div class="verdict-text" id="verdict-text"></div>
+  </div>
+
+  <!-- Live metrics -->
+  <div class="metrics-grid">
+    <div class="metric" id="m-defect">
+      <div class="metric-label">DEFECTUOSOS</div>
+      <div class="metric-value"><span id="v-defect">8.45</span>%</div>
+      <div class="metric-sub" id="s-defect">Era 8.45% (sin cambio)</div>
+    </div>
+    <div class="metric" id="m-lots">
+      <div class="metric-label">LOTES FUERA</div>
+      <div class="metric-value"><span id="v-lots">29</span> / 30</div>
+      <div class="metric-sub" id="s-lots">96.67% del total</div>
+    </div>
+    <div class="metric" id="m-cpl">
+      <div class="metric-label">Cpl</div>
+      <div class="metric-value" id="v-cpl">−0.47</div>
+      <div class="metric-sub" id="s-cpl">Cpl ≥ 1.33 es aceptable</div>
+    </div>
+    <div class="metric" id="m-sigma">
+      <div class="metric-label">NIVEL SIGMA</div>
+      <div class="metric-value" id="v-sigma">2.88σ</div>
+      <div class="metric-sub" id="s-sigma">World-class = 6σ</div>
+    </div>
+  </div>
+
+  <div class="explainer">
+    <span class="badge">CÓMO LEER</span>
+    Cada barra del histograma representa un rango de yield (1 punto porcentual). El color marca si el rango está por debajo del LSL del 95% (rojo) o por encima (verde). La línea punteada roja es el LSL; la línea ámbar es la media actual del proceso. <strong>Mover la media hacia la derecha desplaza toda la distribución</strong> — el supuesto es que la variación (σ = 2.43%) se mantiene mientras se trabaja sobre el centro del proceso.
+  </div>
+
+  <footer>
+    <span>DMAIC · DEFINIR Y MEDIR · Línea de chips semiconductores</span>
+    <span>Paolo · Spiros · Adonay · Benjamin</span>
+  </footer>
+
+</div>
+
+<script>
+// ============================== DATA ==============================
+const ORIGINAL_YIELDS = [91.6, 91.6, 91.7, 93.8, 91.7, 88.3, 92.8, 85.4, 91.5, 92.3,
+                         92.6, 94.9, 93.6, 92.3, 90.2, 89.5, 92.6, 95.3, 86.9, 91.7,
+                         93.3, 88.4, 91.2, 93.2, 94.2, 87.2, 92.9, 92.6, 94.0, 89.2];
+const ORIGINAL_MEAN = 91.55;
+const SIGMA = 2.43;
+const LSL = 95.0;
+const SLIDER_MIN = 88;
+const SLIDER_MAX = 99;
+
+// ============================== MATH ==============================
+// Standard normal CDF using Abramowitz & Stegun approximation
+function normalCDF(z) {
+  // erf approximation
+  const sign = z < 0 ? -1 : 1;
+  const az = Math.abs(z) / Math.SQRT2;
+  const t = 1.0 / (1.0 + 0.3275911 * az);
+  const a1 =  0.254829592, a2 = -0.284496736, a3 =  1.421413741;
+  const a4 = -1.453152027, a5 =  1.061405429;
+  const erf = 1.0 - (((((a5*t + a4)*t) + a3)*t + a2)*t + a1)*t * Math.exp(-az*az);
+  return 0.5 * (1.0 + sign * erf);
+}
+
+function normalPDF(x, mu, sigma) {
+  const z = (x - mu) / sigma;
+  return Math.exp(-0.5 * z * z) / (sigma * Math.sqrt(2 * Math.PI));
+}
+
+// Inverse normal CDF (Beasley-Springer-Moro approximation)
+function normalInv(p) {
+  if (p <= 0) return -Infinity;
+  if (p >= 1) return Infinity;
+  const a = [-39.6968302866538, 220.946098424521, -275.928510446969,
+              138.357751867269, -30.6647980661472, 2.50662827745924];
+  const b = [-54.4760987982241, 161.585836858041, -155.698979859887,
+              66.8013118877197, -13.2806815528857];
+  const c = [-0.00778489400243029, -0.322396458041136, -2.40075827716184,
+             -2.54973253934373, 4.37466414146497, 2.93816398269878];
+  const d = [0.00778469570904146, 0.32246712907004, 2.445134137143, 3.75440866190742];
+  const pLow = 0.02425, pHigh = 1 - pLow;
+  let q, r;
+  if (p < pLow) {
+    q = Math.sqrt(-2 * Math.log(p));
+    return (((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5]) /
+           ((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1);
+  } else if (p <= pHigh) {
+    q = p - 0.5; r = q*q;
+    return (((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5])*q /
+           (((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1);
+  } else {
+    q = Math.sqrt(-2 * Math.log(1 - p));
+    return -(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5]) /
+            ((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1);
+  }
+}
+
+// ============================== CORE COMPUTE ==============================
+function compute(mean) {
+  // Defect rate: P(X < LSL) under N(mean, SIGMA^2)
+  // BUT: yield must be expressed as % chips functional. Defect rate = 1 - mean/100.
+  // For the "process" defect rate (chip level), the lot's defect rate ≈ 100 - mean.
+  // We have two related but distinct rates:
+  //   1. CHIP-LEVEL defect rate = average chip defect rate = 100 - mean   (this is the 8% → 3% goal)
+  //   2. LOT-LEVEL out-of-spec rate = P(lot yield < LSL) given the shifted distribution
+  const chipDefectRate = Math.max(0, 100 - mean);
+
+  // Lots out of spec from shifted real data
+  const shift = mean - ORIGINAL_MEAN;
+  const shifted = ORIGINAL_YIELDS.map(y => y + shift);
+  const lotsOut = shifted.filter(y => y < LSL).length;
+
+  // Cpl (one-sided lower)
+  const cpl = (mean - LSL) / (3 * SIGMA);
+
+  // Sigma level (short-term) from chip defect rate
+  // chipDefectRate is in %, convert to fraction
+  const defectFrac = Math.min(0.999999, Math.max(0.000001, chipDefectRate / 100));
+  const z = normalInv(1 - defectFrac);
+  const sigmaLevel = z + 1.5; // short-term shift adjustment
+
+  return { mean, chipDefectRate, lotsOut, shifted, cpl, sigmaLevel };
+}
+
+// ============================== RENDER CHART ==============================
+const svg = document.getElementById('chart');
+const W = 800, H = 360;
+const M = { top: 20, right: 24, bottom: 44, left: 48 };
+const plotW = W - M.left - M.right;
+const plotH = H - M.top - M.bottom;
+const X_MIN = 82, X_MAX = 102;
+const Y_MAX = 10; // max bin count
+
+function xScale(v) { return M.left + ((v - X_MIN) / (X_MAX - X_MIN)) * plotW; }
+function yScale(v) { return M.top + plotH - (v / Y_MAX) * plotH; }
+
+function buildHistogram(values) {
+  // bins of width 1 from X_MIN..X_MAX
+  const bins = {};
+  for (let lo = X_MIN; lo < X_MAX; lo++) bins[lo] = 0;
+  values.forEach(v => {
+    const lo = Math.floor(v);
+    if (lo >= X_MIN && lo < X_MAX) bins[lo]++;
+  });
+  return Object.entries(bins).map(([lo, count]) => ({
+    lo: +lo, hi: +lo + 1, count,
+  }));
+}
+
+function renderChart(state) {
+  const { mean, shifted } = state;
+  const bins = buildHistogram(shifted);
+
+  // Distribution curve sample points
+  const curvePts = [];
+  const yPeak = normalPDF(mean, mean, SIGMA);
+  // scale curve so peak ~ 8 (out of Y_MAX=10)
+  const curveScale = 7 / yPeak;
+  for (let x = X_MIN; x <= X_MAX; x += 0.2) {
+    const y = normalPDF(x, mean, SIGMA) * curveScale;
+    curvePts.push([xScale(x), yScale(y)]);
+  }
+  const curvePath = curvePts.map((p, i) => (i === 0 ? "M" : "L") + p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" ");
+
+  let html = '';
+
+  // Grid lines (horizontal)
+  for (let y = 1; y <= Y_MAX; y++) {
+    if (y % 2 === 0) {
+      html += `<line x1="${M.left}" y1="${yScale(y)}" x2="${M.left + plotW}" y2="${yScale(y)}" stroke="#1E2A65" stroke-width="0.5"/>`;
+    }
+  }
+
+  // Y axis labels
+  for (let y = 0; y <= Y_MAX; y += 2) {
+    html += `<text x="${M.left - 8}" y="${yScale(y) + 4}" fill="#9099B0" font-size="10" text-anchor="end">${y}</text>`;
+  }
+  html += `<text x="${M.left - 36}" y="${M.top + plotH/2}" fill="#9099B0" font-size="10" font-style="italic" text-anchor="middle" transform="rotate(-90 ${M.left - 36} ${M.top + plotH/2})">Número de lotes</text>`;
+
+  // Bars
+  const barW = plotW / (X_MAX - X_MIN) * 0.92;
+  bins.forEach(b => {
+    if (b.count === 0) return;
+    const x = xScale(b.lo) + (plotW / (X_MAX - X_MIN) - barW) / 2;
+    const y = yScale(b.count);
+    const h = M.top + plotH - y;
+    // Color by whether the bin is below or above LSL
+    let color;
+    if (b.hi <= LSL) color = "#DC2626";          // entirely below LSL
+    else if (b.lo >= LSL) color = "#10B981";     // entirely above LSL
+    else color = "#F59E0B";                       // crosses LSL
+    html += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" fill="${color}" rx="2"/>`;
+    // Count label
+    if (b.count > 0) {
+      html += `<text x="${(x + barW/2).toFixed(1)}" y="${(y - 5).toFixed(1)}" fill="#C8D2EA" font-size="10" font-weight="700" text-anchor="middle">${b.count}</text>`;
+    }
+  });
+
+  // Normal distribution curve
+  html += `<path d="${curvePath}" stroke="#4A7BFF" stroke-width="2" fill="none" opacity="0.85"/>`;
+
+  // LSL line (dashed red, vertical)
+  const lslX = xScale(LSL);
+  html += `<line x1="${lslX}" y1="${M.top - 2}" x2="${lslX}" y2="${M.top + plotH}" stroke="#EF4444" stroke-width="1.75" stroke-dasharray="6 4"/>`;
+  html += `<text x="${lslX + 5}" y="${M.top + 10}" fill="#EF4444" font-size="11" font-weight="700">LSL = 95%</text>`;
+
+  // Mean line (solid amber)
+  const meanX = xScale(mean);
+  html += `<line x1="${meanX}" y1="${M.top - 2}" x2="${meanX}" y2="${M.top + plotH}" stroke="#FBBF24" stroke-width="2"/>`;
+  html += `<text x="${meanX + 5}" y="${M.top + 24}" fill="#FBBF24" font-size="11" font-weight="700">Media = ${mean.toFixed(2)}%</text>`;
+
+  // X axis
+  html += `<line x1="${M.left}" y1="${M.top + plotH}" x2="${M.left + plotW}" y2="${M.top + plotH}" stroke="#1E2A65" stroke-width="1"/>`;
+  for (let xv = 84; xv <= 100; xv += 2) {
+    const px = xScale(xv);
+    html += `<line x1="${px}" y1="${M.top + plotH}" x2="${px}" y2="${M.top + plotH + 4}" stroke="#6B779E" stroke-width="0.5"/>`;
+    html += `<text x="${px}" y="${M.top + plotH + 16}" fill="#9099B0" font-size="10" text-anchor="middle">${xv}</text>`;
+  }
+  html += `<text x="${M.left + plotW/2}" y="${H - 6}" fill="#9099B0" font-size="10" font-style="italic" text-anchor="middle">Yield del lote (%)</text>`;
+
+  svg.innerHTML = html;
+}
+
+// ============================== RENDER METRICS ==============================
+function classify(val, type) {
+  // returns 'passes' / 'warns' / 'fails'
+  if (type === 'defect') {
+    if (val <= 3.0) return 'passes';
+    if (val <= 6.0) return 'warns';
+    return 'fails';
+  }
+  if (type === 'lots') {
+    if (val <= 1) return 'passes';
+    if (val <= 5) return 'warns';
+    return 'fails';
+  }
+  if (type === 'cpl') {
+    if (val >= 1.33) return 'passes';
+    if (val >= 1.0)  return 'warns';
+    return 'fails';
+  }
+  if (type === 'sigma') {
+    if (val >= 4.5) return 'passes';
+    if (val >= 3.5) return 'warns';
+    return 'fails';
+  }
+}
+
+function fmtCpl(v) {
+  if (v >= 0) return v.toFixed(2);
+  return "−" + Math.abs(v).toFixed(2);
+}
+
+function setCardClass(id, cls) {
+  const el = document.getElementById(id);
+  el.classList.remove('passes', 'warns', 'fails');
+  el.classList.add(cls);
+}
+
+function renderMetrics(state) {
+  const { chipDefectRate, lotsOut, cpl, sigmaLevel } = state;
+
+  document.getElementById('v-defect').textContent = chipDefectRate.toFixed(2);
+  document.getElementById('v-lots').textContent   = lotsOut;
+  document.getElementById('v-cpl').textContent    = fmtCpl(cpl);
+  document.getElementById('v-sigma').textContent  = sigmaLevel.toFixed(2) + "σ";
+
+  // Subtitles with deltas vs original
+  const ΔDefect = chipDefectRate - 8.45;
+  document.getElementById('s-defect').textContent =
+    Math.abs(ΔDefect) < 0.005 ? "Sin cambio respecto al actual" :
+    (ΔDefect < 0 ? `↓ ${Math.abs(ΔDefect).toFixed(2)} pp vs. actual` : `↑ ${ΔDefect.toFixed(2)} pp vs. actual`);
+
+  const ΔLots = lotsOut - 29;
+  const lotsPct = (lotsOut / 30 * 100).toFixed(1);
+  document.getElementById('s-lots').textContent = `${lotsPct}% del total` + (ΔLots === 0 ? "" : (ΔLots < 0 ? ` · ↓ ${Math.abs(ΔLots)} vs. actual` : ` · ↑ ${ΔLots} vs. actual`));
+
+  document.getElementById('s-cpl').textContent =
+    cpl >= 1.33 ? "Capaz · Cpl ≥ 1.33" :
+    cpl >= 1.0  ? "Marginal · Cpl < 1.33" :
+    cpl >= 0    ? "Incapaz · media sobre el LSL" :
+                  "Incapaz · media bajo el LSL";
+
+  document.getElementById('s-sigma').textContent =
+    sigmaLevel >= 6 ? "Clase mundial" :
+    sigmaLevel >= 4.5 ? "Excelente" :
+    sigmaLevel >= 3.5 ? "Promedio industria" :
+    sigmaLevel >= 2.5 ? "Bajo el promedio" :
+                        "Severamente incapaz";
+
+  setCardClass('m-defect', classify(chipDefectRate, 'defect'));
+  setCardClass('m-lots',   classify(lotsOut, 'lots'));
+  setCardClass('m-cpl',    classify(cpl, 'cpl'));
+  setCardClass('m-sigma',  classify(sigmaLevel, 'sigma'));
+}
+
+// ============================== VERDICT ==============================
+function renderVerdict(state) {
+  const { mean, chipDefectRate, lotsOut, cpl } = state;
+  const verdict = document.getElementById('verdict');
+  const icon = document.getElementById('verdict-icon');
+  const text = document.getElementById('verdict-text');
+
+  verdict.classList.remove('pass', 'fail', 'warn');
+
+  if (chipDefectRate <= 3.0 && cpl >= 1.33) {
+    verdict.classList.add('pass');
+    icon.textContent = '✓';
+    text.innerHTML = `<b>Meta alcanzada.</b> Con una media de <b>${mean.toFixed(2)}%</b>, la tasa de defectuosos cae a <b>${chipDefectRate.toFixed(2)}%</b> y solo ${lotsOut} de 30 lotes quedarían fuera del LSL. El proceso ya es capaz (Cpl ≥ 1.33).`;
+  } else if (chipDefectRate <= 3.0) {
+    verdict.classList.add('warn');
+    icon.textContent = '~';
+    text.innerHTML = `<b>Meta de defectuosos alcanzada,</b> pero la capacidad aún no llega a Cpl = 1.33. Con esta media (${mean.toFixed(2)}%) ya cumplirías el 3% de defectos, pero el proceso sigue siendo marginal — necesitarías reducir también la variación.`;
+  } else if (mean >= LSL) {
+    verdict.classList.add('warn');
+    icon.textContent = '~';
+    text.innerHTML = `<b>Media sobre el LSL,</b> pero la meta es más estricta. Con la media en ${mean.toFixed(2)}% ya cumplirías el LSL del 95%, pero la tasa de defectuosos sigue en <b>${chipDefectRate.toFixed(2)}%</b> — por encima del 3% objetivo.`;
+  } else {
+    verdict.classList.add('fail');
+    icon.textContent = '×';
+    text.innerHTML = `<b>Por debajo del objetivo.</b> Con la media en ${mean.toFixed(2)}%, todavía hay <b>${chipDefectRate.toFixed(2)}%</b> de chips defectuosos y <b>${lotsOut}</b> de 30 lotes caen bajo el LSL. Faltan ${(97 - mean).toFixed(2)} puntos porcentuales para llegar a la meta.`;
+  }
+}
+
+// ============================== SLIDER UI ==============================
+const slider = document.getElementById('slider');
+const sliderDisplay = document.getElementById('slider-display');
+const presets = document.querySelectorAll('.preset');
+
+function pctOfSlider(val) {
+  return ((val - SLIDER_MIN) / (SLIDER_MAX - SLIDER_MIN)) * 100;
+}
+
+// Position the static markers exactly
+document.getElementById('marker-current').style.left = pctOfSlider(91.55) + '%';
+document.querySelector('.slider-marker.lsl').style.left = pctOfSlider(95) + '%';
+document.querySelector('.slider-marker.goal').style.left = pctOfSlider(97) + '%';
+
+function update(mean) {
+  sliderDisplay.textContent = mean.toFixed(2);
+  const state = compute(mean);
+  renderChart(state);
+  renderMetrics(state);
+  renderVerdict(state);
+
+  // update preset active state
+  presets.forEach(p => {
+    p.classList.toggle('active', Math.abs(+p.dataset.mean - mean) < 0.01);
+  });
+}
+
+slider.addEventListener('input', e => update(+e.target.value));
+presets.forEach(p => p.addEventListener('click', () => {
+  const v = +p.dataset.mean;
+  slider.value = v;
+  update(v);
+}));
+
+// Initial render
+update(91.55);
+</script>
+</body>
+</html>
